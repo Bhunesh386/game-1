@@ -29,4 +29,4 @@ Room calls use short-lived tokens. The server checks the signed-in user, members
 - `src/components` hosts the canvas, connected session, team chat and media tools.
 - `src/app/api/livekit/token` authorizes call tokens.
 - `supabase/schema.sql` defines persistence, membership policies and workspace actions.
-- `assets/README.md` documents art regeneration, character frames and collision metadata. The public assets path links to this same directory.
+- `assets/README.md` documents art regeneration, character frames and collision metadata. The npm dev and build scripts copy this directory into public/assets so deployment tools can package ordinary files.
