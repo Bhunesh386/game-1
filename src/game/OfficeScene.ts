@@ -1,3 +1,4 @@
+import { avatarOverlays, speakingAvatars } from "./avatarOverlays";
 import * as Phaser from "phaser";
 import {
   useGameStore,
@@ -99,6 +100,45 @@ export class OfficeScene extends Phaser.Scene {
       }),
     ];
     const peers = new Map<string, Phaser.GameObjects.Container>();
+    const alignOverlays = () => {
+      if (!avatarOverlays.size) return;
+      const camera = this.cameras.main;
+      const rect = this.game.canvas.getBoundingClientRect();
+      for (const [id, element] of avatarOverlays) {
+        const sprite = id === get().currentUser ? this.player : peers.get(id);
+        element.hidden = !sprite;
+        if (!sprite) continue;
+        const screenX =
+          camera.x + (sprite.x + 16 - camera.worldView.x) * camera.zoomX;
+        const screenY =
+          camera.y + (sprite.y - camera.worldView.y) * camera.zoomY;
+        element.style.left =
+          rect.left + (screenX * rect.width) / this.scale.width + "px";
+        element.style.top =
+          rect.top + (screenY * rect.height) / this.scale.height + "px";
+      }
+    };
+    const previouslySpeaking = new Set<Phaser.GameObjects.Container>();
+    const animateSpeakers = () => {
+      const active = new Set<Phaser.GameObjects.Container>();
+      for (const id of speakingAvatars) {
+        const actor = id === get().currentUser ? this.player : peers.get(id);
+        if (!actor) continue;
+        active.add(actor);
+        const offset = Math.floor(this.time.now / 160) % 2;
+        actor.each((part: Phaser.GameObjects.Sprite) => part.setY(-offset));
+      }
+      for (const actor of previouslySpeaking) {
+        if (!active.has(actor) && actor.active)
+          actor.each((part: Phaser.GameObjects.Sprite) => part.setY(0));
+      }
+      previouslySpeaking.clear();
+      active.forEach((actor) => previouslySpeaking.add(actor));
+    };
+    this.events.on("postupdate", animateSpeakers);
+    stops.push(() => this.events.off("postupdate", animateSpeakers));
+    this.game.events.on("postrender", alignOverlays);
+    stops.push(() => this.game.events.off("postrender", alignOverlays));
     const remote = (event: Event) => {
       const data = (event as CustomEvent).detail;
       let sprite = peers.get(data.user);

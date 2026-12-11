@@ -13,7 +13,7 @@ Apply `supabase/schema.sql` once to a fresh Supabase project with email authenti
 | Variable | Purpose |
 |---|---|
 | NEXT_PUBLIC_SUPABASE_URL | Supabase project URL |
-| NEXT_PUBLIC_SUPABASE_ANON_KEY | Public anonymous key |
+| NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY | Supabase publishable key (legacy variable NEXT_PUBLIC_SUPABASE_ANON_KEY also supported) |
 | NEXT_PUBLIC_LIVEKIT_URL | LiveKit websocket endpoint |
 | LIVEKIT_API_KEY | Server token signer key |
 | LIVEKIT_API_SECRET | Server token signer secret |

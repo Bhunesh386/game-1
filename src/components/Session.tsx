@@ -6,7 +6,6 @@ import { db } from "../lib/session";
 import { get, set, notice, useGameStore } from "../store/useGameStore";
 import { Social } from "./Social";
 import { WorkspaceChat } from "./WorkspaceChat";
-import { Whiteboard } from "./call/Whiteboard";
 import { Dock } from "./call/Dock";
 export function Session() {
   const [settings, settingsSet] = useState({
@@ -217,7 +216,6 @@ export function Session() {
       : "";
   return (
     <>
-      {active && modal === "Whiteboard" && zone && <Whiteboard zone={zone} />}
       {active && (
         <Social
           ws={ws}

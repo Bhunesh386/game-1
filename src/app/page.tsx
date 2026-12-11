@@ -11,6 +11,7 @@ import {
   sound,
 } from "../components/ui/pixel";
 import { OfficeMusic } from "../components/ui/pixel/OfficeMusic";
+import { Whiteboard } from "../components/call/Whiteboard";
 import Canvas from "../components/Canvas";
 import {
   get,
@@ -698,6 +699,8 @@ function Office(){
                     </button>
                   ))}
               </div>
+            ) : s.modal === "Whiteboard" ? (
+              <Whiteboard zone={s.online ? s.zone : ""} />
             ) : s.modal === "Status sign" ? (
               <form
                 onSubmit={(e) => {
