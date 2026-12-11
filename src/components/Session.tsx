@@ -1,4 +1,5 @@
 "use client";
+import {sound} from "./ui/pixel";
 import { useState, useEffect } from "react";
 import { blueprint } from "../lib/blueprint";
 import { db } from "../lib/session";
@@ -8,6 +9,10 @@ import { WorkspaceChat } from "./WorkspaceChat";
 import { Whiteboard } from "./call/Whiteboard";
 import { Dock } from "./call/Dock";
 export function Session() {
+  const [settings, settingsSet] = useState({
+    name: "Common Floor",
+    require_approval: true,
+  });
   const [revision, V] = useState(0),
     [reload, J] = useState(0);
   const [ws, W] = useState(""),
@@ -42,9 +47,10 @@ export function Session() {
       if (m?.status === "active") {
         const { data: w } = await db!
           .from("workspaces")
-          .select("invite_code")
+          .select("invite_code,name,require_approval")
           .eq("id", ws)
           .single();
+        if (alive && w) settingsSet(w);
         if (alive && w) I(location.origin + "/?invite=" + w.invite_code);
       }
     }
@@ -173,9 +179,7 @@ export function Session() {
       }
       await load();
       await channel.send({ type: "broadcast", event: "layout", payload: {} });
-      new Audio("/assets/sfx/" + (d.a ? "item_place" : "item_remove") + ".wav")
-        .play()
-        .catch(() => {});
+      sound(d.a?"item_place":"item_remove");
     }
     const sync = () =>
       void channel.send({ type: "broadcast", event: "layout", payload: {} });
@@ -195,6 +199,17 @@ export function Session() {
       void db!.removeChannel(channel);
     };
   }, [active, ws, user, reload]);
+  async function saveOffice(){                    const r = await db!.rpc("save_blueprint", {
+                      w: ws,
+                      revision,
+                      blueprint: blueprint(user),
+                    });
+                    notice(r.error?.message || "Blueprint saved");
+                    if (!r.error) {
+                      window.dispatchEvent(new Event("blueprint-saved"));
+                      J((n) => n + 1);
+                    } }
+  useEffect(()=>{const save=()=>void saveOffice();window.addEventListener("save-office",save);return()=>window.removeEventListener("save-office",save)},[ws,user,revision])
   const z = get().layout.zones.find((z) => z.id === zone);
   const room =
     active && z && ["private_office", "conference_room"].includes(z.type)
@@ -292,16 +307,7 @@ export function Session() {
               ) && (
                 <button
                   onClick={async () => {
-                    const r = await db!.rpc("save_blueprint", {
-                      w: ws,
-                      revision,
-                      blueprint: blueprint(user),
-                    });
-                    notice(r.error?.message || "Blueprint saved");
-                    if (!r.error) {
-                      window.dispatchEvent(new Event("blueprint-saved"));
-                      J((n) => n + 1);
-                    }
+                    await saveOffice();
                   }}
                 >
                   Save blueprint
@@ -357,6 +363,43 @@ export function Session() {
                     )}
                   </label>
                 ))}
+              {members.some(
+                (m) =>
+                  m.user_id === user && ["owner", "admin"].includes(m.role),
+              ) && (
+                <form
+                  key={settings.name + settings.require_approval}
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    const f = new FormData(e.currentTarget);
+                    const r = await db!.rpc("update_office_settings", {
+                      w: ws,
+                      title: f.get("title"),
+                      approval: f.has("approval"),
+                    });
+                    notice(r.error?.message || "Workspace settings saved");
+                  }}
+                >
+                  <label>
+                    Workspace name
+                    <input
+                      name="title"
+                      required
+                      maxLength={80}
+                      defaultValue={settings.name}
+                    />
+                  </label>
+                  <label>
+                    <input
+                      name="approval"
+                      type="checkbox"
+                      defaultChecked={settings.require_approval}
+                    />{" "}
+                    Require lobby approval
+                  </label>
+                  <button>Save settings</button>
+                </form>
+              )}
               <label>
                 Invite link
                 <input readOnly value={invite} />

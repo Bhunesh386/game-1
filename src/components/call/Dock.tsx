@@ -1,4 +1,5 @@
 "use client";
+import {sound} from "../ui/pixel";
 import { useEffect, useRef, useState } from "react";
 import { Room, RoomEvent, Track } from "livekit-client";
 import { db } from "../../lib/session";
@@ -62,7 +63,7 @@ export function Dock({
       }
       C(true);
       set({ status: "In call" });
-      new Audio("/assets/sfx/call_join.wav").play().catch(() => {});
+      sound("call_join");
     }
     join().catch((e) => alive && notice(e.message));
     return () => {
@@ -73,7 +74,7 @@ export function Dock({
       void r.disconnect();
       set({ status: "Online" });
       if (joined)
-        new Audio("/assets/sfx/call_leave.wav").play().catch(() => {});
+        sound("call_leave");
     };
   }, [workspace, id, kind]);
   const modal = useGameStore((s) => s.modal);

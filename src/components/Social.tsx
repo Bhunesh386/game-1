@@ -1,4 +1,5 @@
 "use client";
+import {sound} from "./ui/pixel";
 import { useEffect, useState, useRef } from "react";
 import { db } from "../lib/session";
 import { get, set, on, notice, useGameStore } from "../store/useGameStore";
@@ -50,7 +51,7 @@ export function Social({
     c.on("broadcast", { event: "kudos" }, ({ payload }) => {
       if (payload.to === user) {
         notice("Desk kudos · " + payload.message);
-        new Audio("/assets/sfx/kudos_ping.wav").play().catch(() => {});
+        sound("kudos_ping");
       }
     });
     c.subscribe();

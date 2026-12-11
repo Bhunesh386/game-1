@@ -4,7 +4,7 @@ A tile-based virtual workspace built with Next.js, Phaser, Zustand, Supabase and
 
 ## Run locally
 
-Use Node 22 or newer, run `npm ci`, then `npm run dev`. Open the address printed by Next.js. Use arrows or WASD to walk, E to interact, and Escape to dismiss an overlay or finish placing an item. The locked door is on the left side of the glass partition. Open Blueprint to paint, remove items, or drag a zone. Use Options in development to simulate cosmetic ownership. Local edits persist in the browser. Use `npm run typecheck` and `npm run build` to check a production build.
+Use Node 22 or newer, run `npm ci`, then `npm run dev`. Open the address printed by Next.js. Use arrows or WASD to walk, E to interact, and Escape to dismiss an overlay or finish placing an item. The locked door is on the left side of the glass partition. Press Escape on the floor and choose **Walk to My Desk**, then press E to open the Desk Terminal. From there, open Avatar Studio, adjust options, start a focus session, decorate your plot, or launch Admin Blueprint if authorized. C opens chat and G opens emotes. The development unlock toggle is available in local Avatar Studio and Options. Local edits persist in the browser. Use `npm run typecheck` and `npm run build` to check a production build.
 
 ## Connected workspace
 

@@ -9,19 +9,21 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@fontsource/silkscreen": "^5.3.1",
+    "@fontsource/vt323": "^5.3.1",
+    "@supabase/supabase-js": "^2",
+    "livekit-client": "^2",
+    "livekit-server-sdk": "^2",
     "next": "^16",
     "phaser": "^3.90",
     "react": "^19",
     "react-dom": "^19",
-    "zustand": "^5",
-    "@supabase/supabase-js": "^2",
-    "livekit-client": "^2",
-    "livekit-server-sdk": "^2"
+    "zustand": "^5"
   },
   "devDependencies": {
-    "typescript": "~5.9",
     "@types/node": "^24",
     "@types/react": "^19",
-    "@types/react-dom": "^19"
+    "@types/react-dom": "^19",
+    "typescript": "~5.9"
   }
 }

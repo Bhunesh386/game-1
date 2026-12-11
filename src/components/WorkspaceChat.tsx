@@ -1,4 +1,5 @@
 "use client";
+import {sound} from "./ui/pixel";
 import { useEffect, useState } from "react";
 import { db } from "../lib/session";
 import { useGameStore, notice } from "../store/useGameStore";
@@ -57,7 +58,7 @@ export function WorkspaceChat({
           latest !== r.data[0]?.id &&
           r.data[0]?.sender_id !== user
         )
-          new Audio("/assets/sfx/dm_notify.wav").play().catch(() => {});
+          sound("dm_notify");
         latest = r.data[0]?.id;
         M(r.data.reverse());
       }
@@ -71,11 +72,17 @@ export function WorkspaceChat({
   }, [workspace, user, kind, target, zone]);
   return (
     <>
-      <select value={kind} onChange={(e) => K(e.target.value)}>
-        <option value="global">Workspace chat</option>
-        <option value="room">Current room</option>
-        <option value="dm">Direct message</option>
-      </select>
+      <div className="tabs">
+        {["global", "room", "dm"].map((type) => (
+          <button
+            key={type}
+            aria-pressed={kind === type}
+            onClick={() => K(type)}
+          >
+            {type}
+          </button>
+        ))}
+      </div>
       {kind === "dm" && (
         <select value={target} onChange={(e) => T(e.target.value)}>
           <option value="">Select recipient</option>

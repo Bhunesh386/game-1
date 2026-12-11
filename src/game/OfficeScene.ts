@@ -51,6 +51,10 @@ export class OfficeScene extends Phaser.Scene {
       );
     this.player.on("pointerdown", () => set({ modal: "Card", card: "You" }));
     this.dress();
+    this.cameras.main
+      .setZoom(get().zoom)
+      .startFollow(this.player, true, 0.14, 0.14, -16, -16);
+    this.sound.volume = get().volume / 100;
     this.hint = this.add
       .image(0, 0, "hud_keycap_e")
       .setDepth(6000)
@@ -64,10 +68,18 @@ export class OfficeScene extends Phaser.Scene {
       "W,A,S,D,UP,LEFT,DOWN,RIGHT,E",
       false,
     ) as typeof this.keys;
+    const walk = () => this.walkDesk();
+    window.addEventListener("walk-desk", walk);
+    this.events.once("shutdown", () =>
+      window.removeEventListener("walk-desk", walk),
+    );
     const stops = [
       useGameStore.subscribe((now, old) => {
+        if (now.zoom !== old.zoom) this.cameras.main.setZoom(now.zoom);
+        if (now.volume !== old.volume) this.sound.volume = now.volume / 100;
         if (now.avatar !== old.avatar) this.dress();
-        if (now.layout !== old.layout) this.draw();
+        if (now.layout !== old.layout || now.deskStatus !== old.deskStatus)
+          this.draw();
         if (!now.tool) this.cursor.setVisible(false);
       }),
       on("INTERACT", () => this.act()),
@@ -189,10 +201,6 @@ export class OfficeScene extends Phaser.Scene {
       this.player.add(this.add.sprite(0, 0, id, this.dir * 4).setOrigin(0));
   }
   draw() {
-    this.scale.resize(
-      get().layout.grid_width * 32,
-      get().layout.grid_height * 32,
-    );
     this.map.removeAll(true);
     const { assets, layout } = get();
     const depth = ["floor", "rug", "wall", "furniture", "surface"];
@@ -221,6 +229,20 @@ export class OfficeScene extends Phaser.Scene {
         s.play(a.id);
       }
     }
+    const desk = this.desk();
+    if (desk)
+      this.map.add(
+        this.add.text(
+          desk.x * 32,
+          desk.y * 32 - 8,
+          "MY DESK · " + get().deskStatus.slice(0, 18),
+          {
+            font: "8px monospace",
+            color: "#ffedac",
+            backgroundColor: "#263a39",
+          },
+        ),
+      );
   }
   edit(p: Phaser.Input.Pointer, apply: boolean) {
     const { tool, layout, assets, admin, unlock } = get();
@@ -301,11 +323,82 @@ export class OfficeScene extends Phaser.Scene {
       this.sound.play("item_place");
     }
   }
+  desk() {
+    const { layout, currentUser, assets } = get();
+    return layout.items.find(
+      (i) =>
+        assets[i.asset_id].subcategory === "desks" &&
+        layout.zones.some(
+          (z) =>
+            z.assigned_user_id === currentUser && within(i.x, i.y, z.bounds),
+        ),
+    );
+  }
+  route: number[] = [];
+  walkDesk() {
+    const desk = this.desk();
+    if (!desk) {
+      notice("No assigned desk");
+      return;
+    }
+    const { layout, assets } = get(),
+      queue = [{ x: this.x, y: this.y, path: [] as number[] }],
+      seen = new Set<string>();
+    for (let k = 0; k < queue.length; k++) {
+      const p = queue[k];
+      if (p.x === desk.x && p.y === desk.y + 1) {
+        this.route = p.path;
+        this.dir = 3;
+        return;
+      }
+      for (let d = 0; d < 4; d++) {
+        const x = p.x + [0, -1, 1, 0][d],
+          y = p.y + [1, 0, 0, -1][d],
+          key = x + "," + y;
+        if (
+          seen.has(key) ||
+          x < 0 ||
+          y < 0 ||
+          x >= layout.grid_width ||
+          y >= layout.grid_height ||
+          layout.items.some(
+            (i) =>
+              assets[i.asset_id].solid &&
+              i.state !== "open" &&
+              inside(i, assets[i.asset_id], x, y),
+          )
+        )
+          continue;
+        seen.add(key);
+        queue.push({ x, y, path: [...p.path, d] });
+      }
+    }
+    notice("No walkable path to your desk");
+  }
   act() {
     const i = this.target;
     if (!i) return;
     const { assets, layout } = get(),
       a = assets[i.asset_id];
+    if (i === this.desk()) {
+      const chair = layout.items.find(
+        (v) =>
+          v.x === i.x &&
+          v.y === i.y + 1 &&
+          assets[v.asset_id].interactionType === "sit",
+      );
+      if (chair) {
+        this.x = chair.x;
+        this.y = chair.y;
+        this.player.setPosition(this.x * 32, this.y * 32);
+        set({ position: { x: this.x, y: this.y } });
+      }
+      this.dir = 3;
+      this.pose(19);
+      this.sit = true;
+      set({ modal: "Desk Terminal" });
+      return;
+    }
     if (a.states) {
       if (i.state === "locked") {
         emit("DOOR_LOCKED_KNOCK", i);
@@ -341,7 +434,16 @@ export class OfficeScene extends Phaser.Scene {
     this.player.each((s: Phaser.GameObjects.Sprite) => s.setFrame(frame));
   }
   update() {
-    if (!this.keys || this.moving || get().modal || get().tool) return;
+    if (
+      document.activeElement?.matches(
+        "input,textarea,select,[contenteditable=true]",
+      ) ||
+      !this.keys ||
+      this.moving ||
+      get().modal ||
+      get().tool
+    )
+      return;
     const k = this.keys,
       dir =
         k.DOWN.isDown || k.S.isDown
@@ -352,7 +454,7 @@ export class OfficeScene extends Phaser.Scene {
               ? 2
               : k.UP.isDown || k.W.isDown
                 ? 3
-                : -1;
+                : (this.route.shift() ?? -1);
     if (dir >= 0) this.dir = dir;
     const dx = [0, -1, 1, 0][this.dir],
       dy = [1, 0, 0, -1][this.dir],
@@ -362,13 +464,20 @@ export class OfficeScene extends Phaser.Scene {
     const candidates = layout.items.filter((i) =>
       inside(i, assets[i.asset_id], x, y),
     );
+    const desk = this.desk();
     const target =
-      candidates.find((i) => assets[i.asset_id].interactive) || null;
+      (desk && Math.abs(this.x - desk.x) + Math.abs(this.y - desk.y) === 1
+        ? desk
+        : null) ||
+      candidates.find((i) => assets[i.asset_id].interactive) ||
+      null;
     if (this.target !== target) {
       this.target = target;
       set({ nearby: target });
     }
-    this.hint.setVisible(!!target).setPosition(x * 32 + 16, y * 32 - 2);
+    this.hint
+      .setVisible(!!target)
+      .setPosition((target?.x ?? x) * 32 + 16, (target?.y ?? y) * 32 - 2);
     if (Phaser.Input.Keyboard.JustDown(k.E)) {
       this.act();
       return;

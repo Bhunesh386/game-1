@@ -1,6 +1,16 @@
 "use client";
 import { useEffect, useState } from "react";
 import { Session } from "../components/Session";
+import {
+  PixelPanel,
+  PixelButton,
+  PixelTab,
+  PixelSlider,
+  PixelToggle,
+  PixelBadge,
+  sound,
+} from "../components/ui/pixel";
+import { OfficeMusic } from "../components/ui/pixel/OfficeMusic";
 import Canvas from "../components/Canvas";
 import {
   get,
@@ -9,16 +19,23 @@ import {
   emit,
   notice,
 } from "../store/useGameStore";
-import { Zone } from "../lib/game";
-const nav = ["Office", "Blueprint", "Avatar", "Options", "Workspace"];
+
 export default function Page() {
   const s = useStore(),
     [query, Q] = useState(""),
-    [chat, C] = useState<{ body: string; time: string }[]>([]),
+    [chat, C] = useState<{ body: string; time: string;channel?:string }[]>([]),
     [draft, D] = useState(""),
     [until, U] = useState(0),
     [remaining, R] = useState(0),
     [streak, F] = useState(0);
+  const [channel,setChannel]=useState("global");
+  const [walking, setWalking] = useState(true);
+  const [direction, turn] = useState(0);
+  const allowed =
+    !s.online ||
+    s.members.some(
+      (m) => m.user_id === s.currentUser && ["owner", "admin"].includes(m.role),
+    );
   const employee = s.members.find(
     (m) => m.user_id === (s.card === "You" ? s.currentUser : s.card),
   );
@@ -40,7 +57,12 @@ export default function Page() {
         (v.layout === old.layout &&
           v.avatar === old.avatar &&
           v.theme === old.theme &&
-          v.skin === old.skin)
+          v.skin === old.skin &&
+          v.volume === old.volume &&
+          v.music === old.music &&
+          v.zoom === old.zoom &&
+          v.hints === old.hints &&
+          v.deskStatus === old.deskStatus)
       )
         return;
       localStorage.setItem(
@@ -50,6 +72,11 @@ export default function Page() {
           avatar: v.avatar,
           theme: v.theme,
           skin: v.skin,
+          volume: v.volume,
+          music: v.music,
+          zoom: v.zoom,
+          hints: v.hints,
+          deskStatus: v.deskStatus,
         }),
       );
     });
@@ -78,7 +105,20 @@ export default function Page() {
   }, [until]);
   useEffect(() => {
     const fn = (e: KeyboardEvent) => {
-      if (e.key === "Escape") set({ modal: "", tool: "" });
+      if (e.key === "Escape") {
+        set({ modal: get().modal || get().tool ? "" : "Help", tool: "" });
+        (document.activeElement as HTMLElement)?.blur();
+        return;
+      }
+      if (
+        e.repeat ||
+        get().modal ||
+        document.activeElement?.matches("input,textarea,select")
+      )
+        return;
+      if (e.key.toLowerCase() === "c")
+        set({ modal: get().online ? "Workspace chat" : "Chat" });
+      if (e.key.toLowerCase() === "g") set({ modal: "Emotes" });
     };
     window.addEventListener("keydown", fn);
     return () => window.removeEventListener("keydown", fn);
@@ -104,128 +144,139 @@ export default function Page() {
   ) => (
     <select value={sel} onChange={(e) => change(e.target.value)}>
       {empty && <option value="">None</option>}
-      {assets
-        .filter((a) => a.subcategory === category || a.id.startsWith(category))
-        .map((a) => (
-          <option
-            key={a.id}
-            value={a.id}
-            disabled={
-              a.tier === "paid" && !(s.unlock || s.entitlements.includes(a.id))
-            }
-          >
-            {a.name}
-            {a.tier === "paid" ? " · Premium" : ""}
-          </option>
-        ))}
+      {["free","paid"].map(tier=><optgroup key={tier} label={tier==='free'?'Free':'Premium'}>{assets.filter(a=>a.tier===tier&&(a.category==='characters'&&a.subcategory===category||a.id.startsWith(category))).map(a=><option key={a.id} value={a.id} disabled={tier==='paid'&&!s.unlock&&!s.entitlements.includes(a.id)}>{a.name}{tier==='paid'&&!s.unlock&&!s.entitlements.includes(a.id)?' · locked':''}</option>)}</optgroup>)}
     </select>
   );
   return (
-    <div className="shell">
-      <aside>
-        <div className="brand">
-          <b>▦</b> Common Floor
-        </div>
-        <small>WORKSPACE</small>
-        {nav.map((n, i) => (
-          <button
-            className={
-              s.modal === n || (n === "Office" && !s.modal)
-                ? "nav active"
-                : "nav"
-            }
-            onClick={() => open(n === "Office" ? "" : n)}
-            key={n}
-          >
-            <span>{["⌂", "▦", "♙", "⚙", "♧"][i]}</span>
-            {n}
-          </button>
-        ))}
-        <div className="sidefoot">
-          <i /> Local workspace
-        </div>
-      </aside>
-      <main>
-        <header>
-          <span>
-            Workspace　/　<b>Office</b>
-          </span>
-          <button
-            onClick={() => {
-              set({ card: "You" });
-              open("Card");
-            }}
-          >
-            {s.ready && (
-              <img
-                alt={s.status}
-                src={path(
-                  "hud_status_" +
-                    (s.status === "In call"
-                      ? "incall"
-                      : s.status === "Focusing"
-                        ? "busy"
-                        : "online"),
-                )}
+    <div
+      className="shell"
+      data-theme={s.theme}
+      style={{ "--frame": "url(" + path(s.theme) + ")" } as React.CSSProperties}
+      onClickCapture={(e) => {
+        if ((e.target as HTMLElement).closest("button,select"))
+          sound("ui_confirm");
+      }}
+      onPointerOver={(e) => {
+        const b = (e.target as HTMLElement).closest("button");
+        if (b && !b.contains(e.relatedTarget as Node)) sound("ui_blip");
+      }}
+    >
+      <Canvas />
+      <OfficeMusic />
+      <PixelPanel className="northwest" frame="hud_toast_9slice">
+        <img
+          alt={s.status}
+          src={
+            "/assets/ui/hud/hud_status_" +
+            (s.status === "In call" ? "incall" : until ? "busy" : "online") +
+            ".png"
+          }
+        />{" "}
+        {s.layout.zones.find((z) => z.id === s.zone)?.name || "Main floor"}{" "}
+        {until > 0 && (
+          <PixelBadge>
+            {Math.floor(remaining / 60)}:
+            {String(remaining % 60).padStart(2, "0")}
+          </PixelBadge>
+        )}
+      </PixelPanel>
+      <PixelPanel className="northeast">
+        <PixelButton
+          onClick={() => {
+            set({ card: "You" });
+            open("Card");
+          }}
+        >
+          <span className="portrait">
+            {s.avatar.filter(Boolean).map((id) => (
+              <i
+                key={id}
+                style={{ backgroundImage: "url(" + path(id) + ")" }}
               />
-            )}
-            　You
-          </button>
-        </header>
-        <section className="title">
-          <div>
-            <small>COMMON FLOOR HQ</small>
-            <h1>
-              The office<span>.</span>
-            </h1>
-          </div>
-          <button onClick={() => open("Blueprint")}>▦　Build mode</button>
-        </section>
-        <section className="board">
-          <div className="boardhead">
-            <strong>
-              <i />{" "}
-              {s.layout.zones.find((z) => z.id === s.zone)?.name ||
-                "Main floor"}
-            </strong>
-            <span>
-              {s.layout.grid_width} × {s.layout.grid_height} tiles
-            </span>
-          </div>
-          <Canvas />
-          {!s.ready && <div className="loading">Opening the office…</div>}
-          <footer>
-            <span>
-              <kbd>W A S D</kbd> Move
-            </span>
-            <button onClick={() => emit("INTERACT", undefined)}>
-              <kbd>E</kbd> Interact
-            </button>
-            <button onClick={() => open("Emotes")}>☺ Emotes</button>
-            {s.tool && (
-              <button onClick={() => set({ tool: "" })}>Finish placing</button>
-            )}
-          </footer>
-        </section>
-        <div className="bottom">
-          <button onClick={() => open("Chat")}>▤　Workspace chat</button>
-          <button onClick={focus}>
-            {until
-              ? "◷　" +
-                Math.floor(remaining / 60) +
-                ":" +
-                String(remaining % 60).padStart(2, "0")
-              : "◷　Start focus session"}
-          </button>
-        </div>
-      </main>
+            ))}
+          </span>
+          You · {employee?.role || "Owner"}
+        </PixelButton>
+        <PixelButton onClick={() => open("Help")}>Esc</PixelButton>
+      </PixelPanel>
+      {!s.ready && <div className="loading">Opening office…</div>}
+      {s.hints && (
+        <div className="keys">WASD Move · E Interact · C Chat · G Emote</div>
+      )}
+      {!s.modal && (
+        <PixelPanel frame="hud_call_dock_9slice" className="actions">
+          {s.tool ? (
+            <>
+              <select
+                aria-label="Placeable item"
+                value={s.tool}
+                onChange={(e) => set({ tool: e.target.value })}
+              >
+                {!s.assets[s.tool] && <option>{s.tool}</option>}
+                {assets
+                  .filter(
+                    (a) =>
+                      ["floor", "wall", "surface", "rug", "furniture"].includes(
+                        a.layer,
+                      ) &&
+                      (s.admin || a.category !== "tiles"),
+                  )
+                  .map((a) => (
+                    <option
+                      key={a.id}
+                      value={a.id}
+                      disabled={
+                        a.tier === "paid" &&
+                        !s.unlock &&
+                        !s.entitlements.includes(a.id)
+                      }
+                    >
+                      {a.name}
+                    </option>
+                  ))}
+              </select>
+              <PixelButton onClick={() => open("Blueprint")}>
+                Item palette
+              </PixelButton>
+              <PixelButton
+                onClick={() => {
+                  set({ tool: "" });
+                  if(s.online&&s.admin)window.dispatchEvent(new Event("save-office"));else notice("Build mode closed");
+                }}
+              >
+                Save / Exit
+              </PixelButton>
+            </>
+          ) : (
+            <>
+              <PixelButton
+                onClick={() => open(s.online ? "Workspace chat" : "Chat")}
+              >
+                <img src="/assets/ui/emotes/emote_speech.png" alt="" /> Chat
+              </PixelButton>
+              <PixelButton onClick={() => open("Emotes")}>
+                <img src="/assets/ui/emotes/emote_wave.png" alt="" /> Emotes
+              </PixelButton>
+            </>
+          )}
+        </PixelPanel>
+      )}
       {s.toast && (
         <div className="toast" role="status">
           {s.toast}
         </div>
       )}
       {s.modal && (
-        <div className="shade">
+        <div
+          className={
+            "shade " +
+            (s.modal.includes("hat")
+              ? "drawer"
+              : s.modal === "Blueprint"
+                ? "palette"
+                : "")
+          }
+        >
           <article
             role="dialog"
             aria-label={s.modal}
@@ -237,11 +288,87 @@ export default function Page() {
           >
             <div className="dialoghead">
               <h2>{s.modal}</h2>
+              {[
+                "Options",
+                "Avatar",
+                "Profile",
+                "Blueprint",
+                "Workspace",
+              ].includes(s.modal) && (
+                <PixelButton onClick={() => open("Desk Terminal")}>
+                  Terminal
+                </PixelButton>
+              )}
               <button onClick={() => open("")} aria-label="Close">
                 ×
               </button>
             </div>
-            {s.modal === "Locked office" ? (
+            {s.modal === "Help" ? (
+              <>
+                <p>
+                  Walk to your desk and press [E] to open your terminal,
+                  customize your avatar, change settings, or decorate.
+                </p>
+                <PixelButton
+                  onClick={() => {
+                    open("");
+                    window.dispatchEvent(new Event("walk-desk"));
+                  }}
+                >
+                  Walk to My Desk
+                </PixelButton>
+              </>
+            ) : s.modal === "Desk Terminal" ? (
+              <div className="terminal">
+                {[
+                  ["System / Options", "Options"],
+                  ["Avatar Studio", "Avatar"],
+                  ["Desk Decorator", "Blueprint"],
+                  ["Focus & Profile", "Profile"],
+                  [
+                    allowed ? "Workspace & Blueprint" : "Workspace",
+                    "Workspace",
+                  ],
+                ].map(([label, m]) => (
+                  <PixelTab
+                    key={m}
+                    onClick={() => {
+                      set({ admin: false });
+                      open(m);
+                    }}
+                  >
+                    {label}
+                  </PixelTab>
+                ))}
+                {allowed && (
+                  <PixelButton
+                    onClick={() => {
+                      set({ admin: true });
+                      open("Blueprint");
+                    }}
+                  >
+                    Admin Blueprint
+                  </PixelButton>
+                )}
+              </div>
+            ) : s.modal === "Profile" ? (
+              <>
+                <p>
+                  {s.status} · Focus streak {streak}
+                </p>
+                <PixelButton onClick={focus}>
+                  {until ? "Stop focus" : "Start focus"}
+                </PixelButton>
+                <PixelButton
+                  onClick={() => {
+                    set({ card: "You" });
+                    open("Card");
+                  }}
+                >
+                  Employee card
+                </PixelButton>
+              </>
+            ) : s.modal === "Locked office" ? (
               <>
                 <p>Alex’s office is locked. Knock?</p>
                 <button
@@ -255,18 +382,6 @@ export default function Page() {
               </>
             ) : s.modal === "Blueprint" ? (
               <>
-                <label>
-                  Editing scope
-                  <select
-                    value={s.admin ? "office" : "desk"}
-                    onChange={(e) =>
-                      set({ admin: e.target.value === "office" })
-                    }
-                  >
-                    <option value="office">Office blueprint</option>
-                    <option value="desk">My desk plot</option>
-                  </select>
-                </label>
                 {s.admin && (
                   <>
                     <label>
@@ -382,8 +497,33 @@ export default function Page() {
                 </div>
               </>
             ) : s.modal === "Avatar" ? (
-              ["bodies", "facial_hair", "outfits", "hair", "accessories"].map(
-                (g, i) => (
+              <>
+                {process.env.NODE_ENV==="development"&&!s.online&&<PixelToggle value={s.unlock} onChange={unlock=>set({unlock})}>Simulate unlock</PixelToggle>}<div className="studio">
+                  <div className={"model " + (walking ? "" : "idle")}>
+                    {s.avatar.filter(Boolean).map((id) => (
+                      <span
+                        key={id}
+                        style={{
+                          backgroundImage: "url(" + path(id) + ")",
+                          backgroundPositionY: -direction * 32,
+                        }}
+                      />
+                    ))}
+                  </div>
+                  <PixelButton onClick={() => turn((direction + 1) % 4)}>
+                    Turn ↻
+                  </PixelButton>
+                  <PixelToggle value={walking} onChange={setWalking}>
+                    Walk preview
+                  </PixelToggle>
+                </div>
+                {[
+                  "bodies",
+                  "facial_hair",
+                  "outfits",
+                  "hair",
+                  "accessories",
+                ].map((g, i) => (
                   <label key={g}>
                     {g.replace("_", " ")}
                     {options(
@@ -396,10 +536,42 @@ export default function Page() {
                       i === 1 || i === 4,
                     )}
                   </label>
-                ),
-              )
+                ))}
+              </>
             ) : s.modal === "Options" ? (
               <>
+                <PixelSlider
+                  label="SFX volume"
+                  max={100}
+                  value={s.volume}
+                  onChange={(volume) => set({ volume })}
+                />
+                <PixelSlider
+                  label="Music volume"
+                  max={100}
+                  value={s.music}
+                  onChange={(music) => set({ music })}
+                />
+                <PixelSlider
+                  label="Zoom"
+                  max={4}
+                  value={s.zoom}
+                  onChange={(zoom) => set({ zoom })}
+                />
+                <PixelToggle
+                  value={s.hints}
+                  onChange={(hints) => set({ hints })}
+                >
+                  Control hints
+                </PixelToggle>
+                <label>
+                  Desk status
+                  <input
+                    maxLength={60}
+                    value={s.deskStatus}
+                    onChange={(e) => set({ deskStatus: e.target.value })}
+                  />
+                </label>
                 <label>
                   Dialogue theme
                   {options("dialogue_box_", s.theme, (id) =>
@@ -468,9 +640,9 @@ export default function Page() {
               </div>
             ) : s.modal === "Chat" ? (
               <>
-                <div className="messages">
+                <div className="tabs">{["global","room","dm"].map(c=><PixelTab key={c} disabled={c==="dm"} aria-pressed={channel===c} onClick={()=>setChannel(c)}>{c}</PixelTab>)}</div><div className="messages">
                   {chat.length
-                    ? chat.map((m, i) => (
+                    ? chat.filter(m=>(m.channel||"global")===(channel==="global"?channel:s.zone||"floor")).map((m, i) => (
                         <p key={i}>
                           <b>You</b>　{m.time}
                           <br />
@@ -486,7 +658,7 @@ export default function Page() {
                     const next = [
                       ...chat,
                       {
-                        body: draft.trim(),
+                        body: draft.trim(),channel:channel==="global"?channel:s.zone||"floor",
                         time: new Date().toLocaleTimeString([], {
                           hour: "2-digit",
                           minute: "2-digit",

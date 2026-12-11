@@ -436,3 +436,8 @@ begin if not public.member_of(w) then raise exception 'Forbidden';end if;
 if action='start' then update public.workspace_members set focus_started_at=now() where workspace_id=w and user_id=auth.uid();
 elsif action='cancel' then update public.workspace_members set focus_started_at=null where workspace_id=w and user_id=auth.uid();
 elsif action='finish' then update public.workspace_members set focus_streak=focus_streak+1,focus_started_at=null where workspace_id=w and user_id=auth.uid() and focus_started_at<=now()-interval '25 minutes';end if;end $$;
+
+create function public.update_office_settings(w uuid,title text,approval boolean) returns void language plpgsql security definer set search_path='' as $$
+begin if not public.member_of(w,true) then raise exception 'Admin required';end if;
+if length(trim(title)) not between 1 and 80 then raise exception 'Enter a workspace name (1–80 characters)';end if;
+update public.workspaces set name=trim(title),require_approval=approval where id=w;end $$;
