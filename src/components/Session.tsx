@@ -15,7 +15,7 @@ export function Session() {
   });
   const [revision, V] = useState(0),
     [reload, J] = useState(0);
-  const [ws, W] = useState(""),
+  const [ws, W] = useState(get().workspaceId),
     [user, U] = useState(""),
     [active, A] = useState(false),
     [members, M] = useState<any[]>([]),

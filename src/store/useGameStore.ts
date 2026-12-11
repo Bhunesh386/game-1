@@ -36,6 +36,7 @@ export const useGameStore = create(() => ({
   ready: false,
   online: false,
   entitlements: [] as string[],
+  workspaceId:"",displayName:"You",
   currentUser: "local",
   status: "Online",
   position: { x: 9, y: 8 },

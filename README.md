@@ -18,7 +18,7 @@ Apply `supabase/schema.sql` once to a fresh Supabase project with email authenti
 | LIVEKIT_API_KEY | Server token signer key |
 | LIVEKIT_API_SECRET | Server token signer secret |
 
-Open Workspace, sign in and create an HQ. Save the starter blueprint to populate its server-assigned zone and object IDs. Copy the invite link to a second browser profile. The owner can approve pending members, assign an office, and save or reload the blueprint. The connected chat is available through Open team chat in Workspace. The local sandbox chat has its own browser history.
+On the opening screen, sign in or create an account. Choose a display name and character, then host an office or join using an invite link or code. Hosting saves the starter blueprint. Joining an approval-only workspace opens reception until an admin approves entry. Returning players can select an existing office. Without Supabase configuration, choose Play locally to create a browser-local profile. Copy the invite link to a second browser profile. The owner can approve pending members, assign an office, and save or reload the blueprint. The connected chat is available through Open team chat in Workspace. The local sandbox chat has its own browser history.
 
 Room calls use short-lived tokens. The server checks the signed-in user, membership, target room type, and locked office admission or accepted huddle membership. Devices start muted and can be enabled from the call dock. Camera, microphone and screen capture require a secure browser context and user permissions.
 

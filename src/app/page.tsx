@@ -20,7 +20,9 @@ import {
   notice,
 } from "../store/useGameStore";
 
-export default function Page() {
+import {GameEntry} from "../components/GameEntry";
+export default function Page(){return <GameEntry><Office/></GameEntry>}
+function Office(){
   const s = useStore(),
     [query, Q] = useState(""),
     [chat, C] = useState<{ body: string; time: string;channel?:string }[]>([]),
@@ -195,7 +197,7 @@ export default function Page() {
               />
             ))}
           </span>
-          You · {employee?.role || "Owner"}
+          {s.displayName} · {employee?.role || "Owner"}
         </PixelButton>
         <PixelButton onClick={() => open("Help")}>Esc</PixelButton>
       </PixelPanel>
@@ -611,7 +613,7 @@ export default function Page() {
                       />
                     ))}
                 </div>
-                <b>{s.card === "You" ? "You" : s.card.slice(0, 8)}</b>
+                <b>{s.card === "You" ? s.displayName : s.card.slice(0, 8)}</b>
                 <p>
                   {employee?.role || "Owner"} ·{" "}
                   {s.card === "You" ? s.status : "Online"}

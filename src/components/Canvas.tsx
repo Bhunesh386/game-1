@@ -20,10 +20,10 @@ export default function Canvas() {
         .flatMap(([, v]) => v as any[]);
       let saved = {};
       try {
-        saved = JSON.parse(localStorage.getItem("common-floor-v2") || "{}");
+        if(!get().online)saved = JSON.parse(localStorage.getItem("common-floor-v2") || "{}");
       } catch {}
       set({
-        ...saved,
+        ...saved, avatar:get().avatar,
         assets: Object.fromEntries(entries.map((a) => [a.id, a])),
       });
       game = new ph.Game({
