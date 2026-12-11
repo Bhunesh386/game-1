@@ -2,7 +2,9 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { User } from "@supabase/supabase-js";
 import { db } from "../lib/session";
-import { Asset, starter } from "../lib/game";
+import { LayoutPicker } from "./LayoutPicker";
+import { officeLayout } from "../lib/officeLayouts";
+import { Asset } from "../lib/game";
 import { blueprint } from "../lib/blueprint";
 import { avatar, set } from "../store/useGameStore";
 
@@ -22,6 +24,7 @@ export function GameEntry({ children }: { children: ReactNode }) {
     [join, J] = useState(false),
     [code, I] = useState(""),
     [rooms, A] = useState<{ id: string; name: string }[]>([]);
+  const [template,chooseTemplate]=useState(0);
   const [busy, B] = useState(false),
     [message, E] = useState("");
   useEffect(() => {
@@ -65,7 +68,7 @@ export function GameEntry({ children }: { children: ReactNode }) {
       .from("workspaces")
       .select("id,name")
       .then((r) => {
-        if (live) A(r.data || []);
+        if(live){if(r.error)E(r.error.message);else A(r.data||[])}
       });
     return () => {
       live = false;
@@ -94,10 +97,11 @@ export function GameEntry({ children }: { children: ReactNode }) {
           .select("status,ui_theme_id,card_skin_id")
           .eq("workspace_id", pending)
           .eq("user_id", user!.id)
-          .single();
+          .maybeSingle();
+        if (!m.error&&!m.data)throw Error("Your request was declined or your membership was removed.");
         if (m.error) throw m.error;
         if (!live) return;
-        if (m.data.status === "active") {
+        if (m.data?.status === "active") {
           const r = await db!.rpc("set_style", {
             w: pending,
             avatar: profile!.layers,
@@ -342,29 +346,15 @@ export function GameEntry({ children }: { children: ReactNode }) {
                       if (join && invite.includes("://"))
                         invite =
                           new URL(invite).searchParams.get("invite") || "";
-                      const r = join
-                        ? await db!.rpc("join_office", { code: invite })
-                        : await db!.rpc("create_office", { title });
-                      if (r.error) throw r.error;
-                      if (!join) {
-                        A((old) => [...old, { id: r.data, name: title }]);
-                        set({
-                          layout: starter(),
-                          assets: Object.fromEntries(
-                            assets.map((a) => [a.id, a]),
-                          ),
-                        });
-                        const seed = await db!.rpc("save_blueprint", {
-                          w: r.data,
-                          revision: 0,
-                          blueprint: blueprint(user!.id),
-                        });
-                        if (seed.error) throw seed.error;
-                      }
+                      if (!join) set({layout:officeLayout(template),assets:Object.fromEntries(assets.map(a=>[a.id,a]))});
+                      const r=join ? await db!.rpc("join_office",{code:invite}) : await db!.rpc("host_office",{title,plan:blueprint(user!.id)});
+                      if(r.error)throw r.error;
+                      if(!join)A(old=>[...old,{id:r.data,name:title}]);
                       W(r.data);
                     });
                   }}
                 >
+                  {!join&&<LayoutPicker value={template} change={chooseTemplate}/>}
                   {join ? (
                     <label>
                       Invite code or link
@@ -389,6 +379,7 @@ export function GameEntry({ children }: { children: ReactNode }) {
                     {join ? "Request entry" : "Create office"}
                   </button>
                 </form>
+                <h2>Your offices</h2>{!rooms.length&&<p>Your approved offices appear here.</p>}
                 {rooms.map((r) => (
                   <button key={r.id} onClick={() => W(r.id)}>
                     Enter {r.name}

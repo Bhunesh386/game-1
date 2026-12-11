@@ -320,6 +320,7 @@ function Office(){
                 >
                   Walk to My Desk
                 </PixelButton>
+                <PixelButton onClick={()=>location.assign(location.pathname)}>Return to session lobby</PixelButton>
               </>
             ) : s.modal === "Desk Terminal" ? (
               <div className="terminal">
@@ -329,7 +330,7 @@ function Office(){
                   ["Desk Decorator", "Blueprint"],
                   ["Focus & Profile", "Profile"],
                   [
-                    allowed ? "Workspace & Blueprint" : "Workspace",
+                    "Team & invites",
                     "Workspace",
                   ],
                 ].map(([label, m]) => (

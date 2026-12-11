@@ -8,6 +8,7 @@ import { Social } from "./Social";
 import { WorkspaceChat } from "./WorkspaceChat";
 import { Dock } from "./call/Dock";
 export function Session() {
+  const [names,setNames]=useState<Record<string,string>>({});
   const [settings, settingsSet] = useState({
     name: "Common Floor",
     require_approval: true,
@@ -44,6 +45,7 @@ export function Session() {
       const m = data?.find((m) => m.user_id === user);
       A(m?.status === "active");
       if (m?.status === "active") {
+        const roster=await db!.rpc("team_names",{w:ws});if(alive&&roster.data)setNames(Object.fromEntries(roster.data.map((p:{user_id:string,display_name:string})=>[p.user_id,p.display_name])));
         const { data: w } = await db!
           .from("workspaces")
           .select("invite_code,name,require_approval")
@@ -373,7 +375,7 @@ export function Session() {
                     const r = await db!.rpc("update_office_settings", {
                       w: ws,
                       title: f.get("title"),
-                      approval: f.has("approval"),
+                      approval: true,
                     });
                     notice(r.error?.message || "Workspace settings saved");
                   }}
@@ -387,14 +389,7 @@ export function Session() {
                       defaultValue={settings.name}
                     />
                   </label>
-                  <label>
-                    <input
-                      name="approval"
-                      type="checkbox"
-                      defaultChecked={settings.require_approval}
-                    />{" "}
-                    Require lobby approval
-                  </label>
+
                   <button>Save settings</button>
                 </form>
               )}
@@ -402,9 +397,13 @@ export function Session() {
                 Invite link
                 <input readOnly value={invite} />
               </label>
-              {members.map((m) => (
+              <label>Session code<input readOnly value={invite.split("invite=")[1]||""}/></label>
+              <h3>Join requests</h3>{!members.some(m=>m.status==="pending")&&<p>No pending requests.</p>}
+              {members.filter(m=>m.status==="pending").map(m=><div key={m.user_id}>{names[m.user_id]||m.user_id.slice(0,8)} {members.some(v=>v.user_id===user&&["admin","owner"].includes(v.role))&&["Approve","Decline"].map(action=><button key={action} onClick={async()=>{const result=action==="Approve"?await db!.rpc("set_member",{w:ws,u:m.user_id,r:m.role}):await db!.rpc("decline_request",{w:ws,u:m.user_id});notice(result.error?.message||(action==="Approve"?"Member approved":"Request declined"))}}>{action}</button>)}</div>)}
+              <h3>Members with access</h3>
+              {members.filter(m=>m.status==="active").map((m) => (
                 <label key={m.user_id}>
-                  {m.user_id.slice(0, 8)} · {m.status}
+                  {names[m.user_id]||m.user_id.slice(0,8)} · {m.status}
                   <select
                     disabled={
                       m.role === "owner" ||

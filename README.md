@@ -30,3 +30,7 @@ Room calls use short-lived tokens. The server checks the signed-in user, members
 - `src/app/api/livekit/token` authorizes call tokens.
 - `supabase/schema.sql` defines persistence, membership policies and workspace actions.
 - `assets/README.md` documents art regeneration, character frames and collision metadata. The npm dev and build scripts copy this directory into public/assets so deployment tools can package ordinary files.
+
+### Session layouts and team access
+
+For an existing Supabase installation, run `supabase/migrations/20261212_team_access.sql` before deploying this version. Fresh installations can use the full schema. Hosts choose among 12 floor plans with a preview. The team terminal shows the invite link, session code, pending requests and active members. Approval grants continuing access through **Your offices**. **Esc → Return to session lobby** leaves the office while preserving membership.

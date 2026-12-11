@@ -22,9 +22,14 @@ select exists(select from public.office_zones where workspace_id=w and id=z and 
 create policy chat_read on public.messages for select using(public.member_of(workspace_id) and (channel_type='global' or (channel_type='room' and public.zone_access(workspace_id,target_id)) or (channel_type='dm' and auth.uid() in (sender_id,target_id))));
 create policy chat_send on public.messages for insert with check(public.member_of(workspace_id) and sender_id=auth.uid() and (channel_type='global' or (channel_type='room' and public.zone_access(workspace_id,target_id)) or (channel_type='dm' and exists(select from public.workspace_members m where m.workspace_id=messages.workspace_id and m.user_id=target_id and m.status='active'))));
 create policy kudos_send on public.kudos_drops for insert with check(public.member_of(workspace_id) and from_user_id=auth.uid() and exists(select from public.workspace_members m where m.workspace_id=kudos_drops.workspace_id and m.user_id=to_user_id and m.status='active'));
-create function public.join_office(code uuid) returns uuid language plpgsql security definer set search_path='' as $$
+create or replace function public.join_office(code uuid) returns uuid language plpgsql security definer set search_path='' as $$
 declare w public.workspaces;begin if auth.uid() is null then raise exception 'Sign in first';end if;select * into strict w from public.workspaces where invite_code=code;
-insert into public.workspace_members(workspace_id,user_id,role,status) values(w.id,auth.uid(),'intern',case when w.require_approval then 'pending' else 'active' end) on conflict do nothing;return w.id;end $$;
+insert into public.workspace_members(workspace_id,user_id,role,status) values(w.id,auth.uid(),'intern','pending') on conflict do nothing;return w.id;end $$;
+create or replace function public.decline_request(w uuid,u uuid) returns void language plpgsql security definer set search_path='' as $$
+begin if not public.member_of(w,true) then raise exception 'Admin required';end if;
+delete from public.workspace_members where workspace_id=w and user_id=u and status='pending';end $$;
+create or replace function public.team_names(w uuid) returns table(user_id uuid,display_name text) language sql stable security definer set search_path='' as $$
+select m.user_id,left(a.raw_user_meta_data->'office_profile'->>'name',32) from public.workspace_members m join auth.users a on a.id=m.user_id where m.workspace_id=w and public.member_of(w) and (m.status='active' or public.member_of(w,true)) $$;
 create function public.create_office(title text) returns uuid language plpgsql security definer set search_path='' as $$
 declare w uuid;begin if auth.uid() is null then raise exception 'Sign in first';end if;
 insert into public.workspaces(name,owner_id) values(title,auth.uid()) returning id into w;insert into public.workspace_members(workspace_id,user_id,role,status) values(w,auth.uid(),'owner','active');return w;end $$;
@@ -441,3 +446,14 @@ create function public.update_office_settings(w uuid,title text,approval boolean
 begin if not public.member_of(w,true) then raise exception 'Admin required';end if;
 if length(trim(title)) not between 1 and 80 then raise exception 'Enter a workspace name (1–80 characters)';end if;
 update public.workspaces set name=trim(title),require_approval=approval where id=w;end $$;
+
+-- Seed the selected plan and its owner membership in the same transaction.
+create or replace function public.host_office(title text,plan jsonb) returns uuid
+language plpgsql security invoker set search_path='' as $$
+declare w uuid;
+begin
+  if length(trim(title)) not between 1 and 80 then raise exception 'Enter an office name'; end if;
+  w := public.create_office(trim(title));
+  perform public.save_blueprint(w,0,plan);
+  return w;
+end $$;
